@@ -1,39 +1,327 @@
 <!DOCTYPE html>
+<!--
+  Muse Gadget かんたんフラッシャー (M5Stack CoreS3 専用・非公式)
+
+  このページは、Meta の公式 Muse Gadget Web Flasher
+  (https://facebookincubator.github.io/muse-gadget-sdk/) を元に、
+  初心者向けに作り直したものです。
+  公式ページの JavaScript (sdk-token.js / version-read.js /
+  flasher-core.js / i18n.js) をそのまま利用しています。
+  TTS キーの送信 (tts-console.js) は、公式の仕組みにならって
+  このページで追加したものです。
+
+  Copyright (c) Meta Platforms, Inc. and affiliates.
+  Licensed under the Apache License, Version 2.0. See ./LICENSE.
+-->
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Muse Gadget Web Flasher — M5Stack CoreS3 (CJK + realtime voice)</title>
-<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
-<style>
-  body { font-family: system-ui, sans-serif; margin: 2em auto; max-width: 44em; padding: 0 1em; line-height: 1.6; }
-  .warn { border: 2px solid #c0392b; border-radius: 8px; padding: 0.8em 1em; background: #fdf0ee; }
-  code { background: #f0f0f0; padding: 0.1em 0.35em; border-radius: 4px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:,">
+  <title>Muse Gadget かんたんフラッシャー（M5Stack CoreS3用）</title>
+  <!-- 公式ページと同じバージョンに固定 -->
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.4.0/dist/web/install-button.js?module"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb; --card: #ffffff; --text: #1a2332; --muted: #5b6b82;
+      --line: #d9e1ec; --accent: #2563eb; --accent-dark: #1d4ed8;
+      --ok: #15803d; --ok-bg: #eefbf2; --error: #c81e1e; --error-bg: #fdf1f1;
+      --warn-bg: #fff7e8; --warn-line: #e8a13a; --danger-bg: #fdf1f1; --danger-line: #e5484d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 2.5rem 1rem 3rem; background: var(--bg); color: var(--text);
+      font: 17px/1.75 system-ui, -apple-system, "Segoe UI", "Hiragino Sans",
+        "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans JP", sans-serif;
+    }
+    main { max-width: 44rem; margin: 0 auto; }
+    h1 { font-size: 1.9rem; line-height: 1.35; margin: 0 0 0.5rem; }
+    .lede { font-size: 1.05rem; margin: 0 0 0.75rem; }
+    .sub { color: var(--muted); font-size: 0.95rem; margin: 0 0 2rem; }
+    a { color: var(--accent-dark); }
+    code {
+      font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #eef2f7; padding: 0.1em 0.4em; border-radius: 5px;
+    }
+
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      padding: 1.5rem 1.6rem; margin-bottom: 1.25rem;
+    }
+    .step.active { border-color: var(--accent); box-shadow: 0 8px 28px rgb(37 99 235 / 0.13); }
+    .step-head { display: flex; align-items: center; gap: 0.85rem; }
+    .step-head h2 { font-size: 1.3rem; margin: 0; }
+    .badge {
+      flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center;
+      font-size: 1.15rem; font-weight: 700; background: var(--accent); color: #fff;
+    }
+    .step.done .badge { background: var(--ok); }
+    .step-body { margin-top: 1rem; }
+    .step-body p { margin: 0 0 0.85rem; }
+    .step-body ul, .step-body ol { margin: 0 0 0.85rem; padding-left: 1.4rem; }
+    .step-body li { margin-bottom: 0.35rem; }
+
+    .big-button {
+      font: inherit; font-size: 1.15rem; font-weight: 700; color: #fff; background: var(--accent);
+      border: 0; border-radius: 12px; padding: 1rem 1.8rem; cursor: pointer; width: 100%;
+    }
+    .big-button:hover { background: var(--accent-dark); }
+    .big-button:disabled { opacity: 0.45; cursor: default; }
+    .button {
+      font: inherit; font-weight: 700; border: 0; border-radius: 10px;
+      padding: 0.8rem 1.4rem; cursor: pointer; background: var(--accent); color: #fff; width: 100%;
+    }
+    .button:hover { background: var(--accent-dark); }
+    .button:disabled { opacity: 0.45; cursor: default; }
+    .button.secondary { background: #e8eef7; color: var(--text); }
+    .button.secondary:hover { background: #d9e4f2; }
+
+    .warning {
+      border-radius: 10px; padding: 0.9rem 1.1rem; margin: 0 0 1rem; font-size: 0.98rem;
+      background: var(--warn-bg); border: 1.5px solid var(--warn-line);
+    }
+    .warning.danger { background: var(--danger-bg); border-color: var(--danger-line); }
+    .warning p { margin: 0 0 0.5rem; }
+    .warning p:last-child { margin-bottom: 0; }
+    .warning .w-title { font-weight: 700; }
+
+    label.field { display: block; font-weight: 700; margin-bottom: 0.4rem; }
+    input[type="password"], input[type="text"] {
+      width: 100%; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: inherit; background: #fbfcfe; border: 1.5px solid var(--line);
+      border-radius: 10px; padding: 0.75rem 0.9rem;
+    }
+    input[type="password"]:focus, input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .status { margin: 0.9rem 0 0; font-size: 0.98rem; border-radius: 10px; }
+    .status:empty { display: none; }
+    .status.ok { background: var(--ok-bg); color: var(--ok); padding: 0.7rem 1rem; font-weight: 600; }
+    .status.error { background: var(--error-bg); color: var(--error); padding: 0.7rem 1rem; font-weight: 600; }
+    .status.info { color: var(--muted); }
+    .note { color: var(--muted); font-size: 0.92rem; }
+    .finish {
+      background: var(--ok-bg); border: 1.5px solid var(--ok); border-radius: 10px;
+      padding: 0.9rem 1.1rem; margin-top: 1rem;
+    }
+    .finish p { margin: 0 0 0.5rem; }
+    .finish p:last-child { margin-bottom: 0; }
+    [hidden] { display: none !important; }
+    footer { color: var(--muted); font-size: 0.9rem; margin-top: 2.5rem; }
+    footer p { margin: 0 0 0.6rem; }
+  </style>
 </head>
 <body>
-<h1>Muse Gadget Web Flasher</h1>
-<p>M5Stack CoreS3 用カスタムビルド（コミット 1ed2f5a + 日本語CJKフォント有効 + リアルタイム音声通話有効）。
-今 CoreS3 に入っている Web Flasher 版 1.0.0+g1ed2f5a2 と同じソースに、設定2件だけを足したものです。</p>
+  <main>
+    <h1>Muse Gadget かんたんフラッシャー</h1>
+    <p class="lede">
+      M5Stack CoreS3 に、<strong>日本語の字幕</strong>に加えて、返事を
+      <strong>声で読み上げてくれる</strong>特別版の Muse Gadget ファームウェアを
+      入れるページです。読み上げには Google の音声合成（Google Cloud Text-to-Speech）を
+      使います。パソコンのブラウザだけでできます。ソフトのインストールは要りません。
+    </p>
+    <p class="sub">
+      対応機種: <strong>M5Stack CoreS3 のみ</strong> ／ ファームウェアのバージョン:
+      <span id="fw-version">1.0.0+g1ed2f5a2</span>（日本語フォント＋音声対応＋読み上げ機能つきカスタム版）
+    </p>
+    <noscript>
+      <p class="warning danger">このページには JavaScript が必要です。JavaScript を有効にして、パソコンの Chrome または Edge で開いてください。</p>
+    </noscript>
+    <p class="warning danger" id="serial-unsupported" hidden>
+      <span class="w-title">このブラウザでは使えません。</span>
+      このページは「Web Serial」という仕組みを使うため、<strong>パソコンの Chrome または Edge</strong> で開いてください。
+      スマートフォンやタブレット、Safari、Firefox では動きません。
+    </p>
 
-<div class="warn">
-<strong>NVSは消えません（重要）</strong><br>
-このフラッシャーは <code>manifest.json</code> に列挙した4領域
-（bootloader 0x0 / partition-table 0x10000 / otadata 0x1d000 / アプリ 0x20000）だけを書き込みます。
-ペアリング情報・Wi-Fi設定・SDKトークンが入っている <strong>NVS領域（0x11000）は、書き込み対象に含まれていません</strong>。
-全消去（erase）を有効化する設定も入れていません。<br>
-<strong>ただし:</strong> 接続後のダイアログで「消去（erase）」の選択肢が表示された場合は、
-<strong>絶対に選ばないでください</strong>。全消去するとNVSごと消えます。
-その場合はこのページを閉じて、esptool での書き込み（FLASH_COMMAND_MAC.md）を使ってください。
-</div>
+    <section class="card step" id="step-0">
+      <div class="step-head"><span class="badge">0</span><h2>じゅんびするもの</h2></div>
+      <div class="step-body">
+        <ul>
+          <li><strong>M5Stack CoreS3</strong> 本体</li>
+          <li><strong>USBケーブル</strong>（充電専用ではない、データ通信ができるもの）</li>
+          <li><strong>パソコンの Chrome または Edge</strong></li>
+          <li><strong>あなたの SDK トークン</strong>（ステップ2で使います。下の説明を見てください）</li>
+          <li><strong>Google Cloud の API キー</strong>（ステップ3で使います。返事の読み上げに必要です。下の説明を見てください）</li>
+          <li><strong>スマートフォンの Muse アプリ</strong>（最後の仕上げで使います）</li>
+        </ul>
+        <p>
+          <strong>Google Cloud の API キーについて:</strong>
+          返事の読み上げは、Google の音声合成サービスを使って行います。
+          そのサービスを使うための「鍵」が API キーです。
+          <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>
+          にログインして、<strong>「Cloud Text-to-Speech API」を有効にし、「API とサービス &gt; 認証情報」から
+          API キーを1つ作って</strong>ください。毎月一定量まで無料で使える枠があるので、
+          ふつうの使い方なら無料枠に収まることがほとんどです（利用には Google Cloud の
+          お支払い設定が必要です）。
+        </p>
+        <p class="note">
+          このページで入れるのは、公式ファームウェアを元にした非公式のカスタム版です。
+          中身は公式版と同じもので、日本語表示と音声の機能を有効にしてあります。
+          v2 では、ボイスメモへの返事を Google の音声合成で読み上げる機能が加わりました
+          （初期設定の声は日本語の Neural2 です）。
+        </p>
+      </div>
+    </section>
 
-<p>Chrome（Web Serial 対応ブラウザ）で、<code>https</code> または <code>localhost</code> のページとして開いてください。
-USBケーブルで CoreS3 をつないでから、下のボタンを押してシリアルポート
-（<code>/dev/cu.usbmodem101</code> に相当するデバイス）を選んでください。</p>
+    <section class="card step active" id="step-1">
+      <div class="step-head"><span class="badge" id="badge-1">1</span><h2>ファームウェアを入れる</h2></div>
+      <div class="step-body">
+        <p>
+          本体を USB ケーブルでパソコンにつないで、下のボタンを押してください。
+          ファームウェアが本体に書き込まれます。数分かかります。
+          <strong>終わるまで、本体に触ったり USB を抜いたりしないでください。</strong>
+        </p>
+        <div class="warning danger">
+          <p class="w-title">⚠ かならず読んでください（設定が消えることがあります）</p>
+          <p>
+            <strong>すでにセットアップ済みの本体は、Wi-Fiとトークンの設定が消えることがあります。</strong>
+            本体に入っているファームウェアがこのカスタム版と違う場合、このページの仕組みでは
+            <strong>確認画面なしに本体が初期化（全消去）されてから</strong>書き込まれます。
+          </p>
+          <p>
+            消えてしまった場合も大丈夫です。このページのステップ2でトークンを、
+            ステップ3で TTS キーを送り直し、最後に Muse アプリでセットアップを
+            やり直せば、元どおり使えます。
+            すでにこのカスタム版が入っている本体を更新する場合は、設定は消えません。
+          </p>
+        </div>
+        <esp-web-install-button id="install" manifest="manifest.json">
+          <button slot="activate" class="big-button">本体をつないでインストール</button>
+          <span slot="unsupported">このブラウザは Web Serial に対応していません。パソコンの Chrome または Edge で開いてください。</span>
+          <span slot="not-allowed">このページは https の安全な接続で開く必要があります。</span>
+        </esp-web-install-button>
+        <p style="margin-top:1rem"><strong>ボタンを押したあとの流れ</strong>（画面は英語で出ます）:</p>
+        <ol>
+          <li>本体の一覧が出るので、<strong>CoreS3（「USB JTAG」や「ESP32-S3」と表示されるもの）</strong>を選んで「Connect」を押す</li>
+          <li>「<strong>Install</strong>」を押す</li>
+          <li>確認の画面が出たら、もう一度「<strong>Install</strong>」を押す</li>
+          <li>進み具合が進んで「<strong>Installation complete!</strong>」と出たら成功です。その画面は閉じて大丈夫です</li>
+        </ol>
+        <p class="note">
+          うまくいかないとき: ケーブルを別のものに替える／パソコンの別の USB ポートに挿す／
+          本体の BOOT ボタンを押しながら USB をつなぐ、を試してください。
+        </p>
+        <button class="button secondary" id="install-done">インストールが終わりました（つぎへ）</button>
+      </div>
+    </section>
 
-<esp-web-install-button manifest="manifest.json"></esp-web-install-button>
+    <section class="card step" id="step-2">
+      <div class="step-head"><span class="badge" id="badge-2">2</span><h2>SDK トークンを送る</h2></div>
+      <div class="step-body">
+        <p>
+          トークンは、あなたの Muse アカウントと本体を結びつける<strong>「鍵」</strong>です。
+          本体がペアリングするために必要です。
+          <a href="https://gadgets.muse.ai/settings/sdk-tokens" target="_blank" rel="noopener">gadgets.muse.ai</a>
+          の「Account &gt; SDK tokens」で取得できます（<code>mgst_</code> で始まる長い文字列です）。
+        </p>
+        <div class="warning">
+          <p class="w-title">トークンの扱いについて</p>
+          <p>
+            トークンは、USB ケーブルでつながった<strong>あなたの本体にだけ</strong>送ります。
+            インターネットのどこかへ送信されることはありません。
+            <strong>このページはトークンを保存しません</strong>（画面を閉じたら消えます）。
+            トークンは他の人に見せないでください。
+          </p>
+        </div>
+        <label class="field" for="token">SDK トークン</label>
+        <input id="token" type="password" placeholder="mgst_…" autocomplete="off" spellcheck="false">
+        <p style="margin-top:0.9rem">
+          <button class="button" id="send-token">トークンを本体に送る</button>
+        </p>
+        <p class="note">
+          ボタンを押すと本体の一覧が出るので、ステップ1と同じ本体を選んでください。
+          送信が終わると本体が自動で再起動します。
+        </p>
+        <p id="token-status" class="status"></p>
+      </div>
+    </section>
 
-<p>書き込み後にSDKトークンを送る手順は、公式 Web Flasher と同じです
-（このビルドのファームにはトークンは含まれていません）。</p>
+    <section class="card step" id="step-3">
+      <div class="step-head"><span class="badge" id="badge-3">3</span><h2>TTS キーを送る（読み上げ用）</h2></div>
+      <div class="step-body">
+        <p>
+          返事を声で読み上げるために、ステップ0で用意した
+          <strong>Google Cloud の API キー</strong>を本体に送ります。
+          キーは本体の中（NVS という保存領域）にだけ保存され、ファームウェア自体には
+          含まれていません。本体を再起動しても消えませんし、書き直しても残ります。
+        </p>
+        <div class="warning">
+          <p class="w-title">キーの扱いについて</p>
+          <p>
+            キーは、USB ケーブルでつながった<strong>あなたの本体にだけ</strong>送ります。
+            インターネットのどこかへ送信されることはありません。
+            <strong>このページはキーを保存しません</strong>（送信が成功したら入力欄から消します）。
+            キーは他の人に見せないでください。
+          </p>
+        </div>
+        <label class="field" for="tts-key">Google Cloud API キー</label>
+        <input id="tts-key" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false">
+        <p style="margin-top:0.9rem">
+          <button class="button" id="send-tts-key">TTS キーを本体に送る</button>
+        </p>
+        <p class="note">
+          ボタンを押すと本体の一覧が出るので、ステップ1と同じ本体を選んでください。
+          キーを入れなくても本体は使えますが、その場合の返事は字幕だけになります。
+        </p>
+        <p id="tts-key-status" class="status"></p>
+        <p style="margin-top:1.4rem">
+          <strong>声の変更（任意）:</strong> 読み上げの声は初期設定で
+          日本語の Neural2（<code>ja-JP-Neural2-B</code>）です。
+          別の声にしたい場合だけ、声の名前を変えて送ってください。
+        </p>
+        <label class="field" for="tts-voice">声の名前</label>
+        <input id="tts-voice" type="text" value="ja-JP-Neural2-B" autocomplete="off" spellcheck="false">
+        <p style="margin-top:0.9rem">
+          <button class="button secondary" id="send-tts-voice">声を本体に送る</button>
+        </p>
+        <p id="tts-voice-status" class="status"></p>
+        <p style="margin-top:1.4rem">
+          <strong>設定の確認:</strong> 本体にキーと声がどう入っているかを確認できます。
+        </p>
+        <p><button class="button secondary" id="check-tts">本体の TTS 設定を確認する</button></p>
+        <p id="tts-status" class="status"></p>
+      </div>
+    </section>
+
+    <section class="card step" id="step-4">
+      <div class="step-head"><span class="badge" id="badge-4">4</span><h2>かくにんと、最後の仕上げ</h2></div>
+      <div class="step-body">
+        <p>
+          本体に入ったファームウェアのバージョンを読み取って、このページのものと
+          同じかどうかを確認します。
+        </p>
+        <p><button class="button" id="check-version">本体のバージョンを確認する</button></p>
+        <p class="note">ボタンを押すと本体の一覧が出るので、同じ本体を選んでください。</p>
+        <p id="version-status" class="status"></p>
+        <div class="finish" id="finish" hidden>
+          <p class="w-title" style="font-weight:700">🎉 ここまでで書き込みは完了です</p>
+          <p>
+            最後の仕上げは<strong>スマートフォンの Muse アプリ</strong>で行います。
+            アプリの「Link setup（リンクセットアップ）」から、Wi-Fi とアカウントを設定してください。
+          </p>
+          <p>
+            セットアップが終わったら、本体に日本語で話しかけてみてください。
+            <strong>字幕が日本語で表示され、返事が声で読み上げられれば成功</strong>です。
+            声が出ないときは、ステップ3で TTS キーが入っているかを
+            「本体の TTS 設定を確認する」で確認してください
+            （キーが入っていない場合の返事は字幕だけになります）。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        このページは、Meta の公式「Muse Gadget Web Flasher」を元に、初心者向けに作り直した非公式ページです。
+        トークン送信とバージョン確認の仕組みは公式ページのコードをそのまま使っています（Apache License 2.0）。
+        TTS キーの送信は、公式の仕組みにならってこのページで追加したものです。
+        公式ページ: <a href="https://facebookincubator.github.io/muse-gadget-sdk/">facebookincubator.github.io/muse-gadget-sdk</a>
+        ／ ライセンス: <a href="LICENSE">LICENSE</a>
+      </p>
+      <p>ファームウェア: muse-gadget-sdk（コミット 1ed2f5a）をもとにしたカスタムビルドです。</p>
+    </footer>
+  </main>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>
