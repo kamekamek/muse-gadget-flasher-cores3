@@ -205,7 +205,13 @@ $("check-version").addEventListener("click", async () => {
       return;
     }
     const { version } = found;
-    if (expectedVersion && versionsMatch(expectedVersion, version)) {
+    // 本体が答えるバージョンには、変更を加えたソースからビルドした印
+    // ".dirty" が付くことがあります（このページのファームウェアがまさに
+    // それで、本体は "1.0.0+g1ed2f5a2.dirty" のように答えます）。
+    // versionsMatch（公式のまま）は .dirty の有無まで一致を求めるので、
+    // 比較の前に本体側の末尾の ".dirty" だけを取り除きます。
+    const reportedVersion = version.replace(/\.dirty$/, "");
+    if (expectedVersion && versionsMatch(expectedVersion, reportedVersion)) {
       showStatus(status, `本体のバージョンは ${version} です。このページのファームウェアが入っています。`, "ok");
       markDone("step-4", "badge-4");
       $("finish").hidden = false;
