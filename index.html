@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muse Gadget Web Flasher — M5Stack CoreS3 (CJK + realtime voice)</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2em auto; max-width: 44em; padding: 0 1em; line-height: 1.6; }
+  .warn { border: 2px solid #c0392b; border-radius: 8px; padding: 0.8em 1em; background: #fdf0ee; }
+  code { background: #f0f0f0; padding: 0.1em 0.35em; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Muse Gadget Web Flasher</h1>
+<p>M5Stack CoreS3 用カスタムビルド（コミット 1ed2f5a + 日本語CJKフォント有効 + リアルタイム音声通話有効）。
+今 CoreS3 に入っている Web Flasher 版 1.0.0+g1ed2f5a2 と同じソースに、設定2件だけを足したものです。</p>
+
+<div class="warn">
+<strong>NVSは消えません（重要）</strong><br>
+このフラッシャーは <code>manifest.json</code> に列挙した4領域
+（bootloader 0x0 / partition-table 0x10000 / otadata 0x1d000 / アプリ 0x20000）だけを書き込みます。
+ペアリング情報・Wi-Fi設定・SDKトークンが入っている <strong>NVS領域（0x11000）は、書き込み対象に含まれていません</strong>。
+全消去（erase）を有効化する設定も入れていません。<br>
+<strong>ただし:</strong> 接続後のダイアログで「消去（erase）」の選択肢が表示された場合は、
+<strong>絶対に選ばないでください</strong>。全消去するとNVSごと消えます。
+その場合はこのページを閉じて、esptool での書き込み（FLASH_COMMAND_MAC.md）を使ってください。
+</div>
+
+<p>Chrome（Web Serial 対応ブラウザ）で、<code>https</code> または <code>localhost</code> のページとして開いてください。
+USBケーブルで CoreS3 をつないでから、下のボタンを押してシリアルポート
+（<code>/dev/cu.usbmodem101</code> に相当するデバイス）を選んでください。</p>
+
+<esp-web-install-button manifest="manifest.json"></esp-web-install-button>
+
+<p>書き込み後にSDKトークンを送る手順は、公式 Web Flasher と同じです
+（このビルドのファームにはトークンは含まれていません）。</p>
+</body>
+</html>

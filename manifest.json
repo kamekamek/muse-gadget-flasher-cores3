@@ -1,0 +1,1 @@
+{"builds":[{"chipFamily":"ESP32-S3","parts":[{"offset":0,"path":"bootloader.bin"},{"offset":65536,"path":"partition-table.bin"},{"offset":118784,"path":"ota_data_initial.bin"},{"offset":131072,"path":"muse-gadget.bin"}]}],"name":"Muse Gadget - M5Stack CoreS3 (CJK font + realtime voice)","new_install_prompt_erase":false,"version":"1.0.0+g1ed2f5a2-cjk-voice"}
